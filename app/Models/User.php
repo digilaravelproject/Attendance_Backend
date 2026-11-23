@@ -35,6 +35,10 @@ class User extends Authenticatable
         'designation',
         'designation_id',
         'employee_id',
+        'country_id',
+        'state_id',
+        'city_id',
+        'label',
         'date_of_birth',
         'date_of_joining',
         'monthly_salary',
@@ -96,6 +100,21 @@ class User extends Authenticatable
     public function departmentDetails()
     {
         return $this->belongsTo(Department::class, 'department_id');
+    }
+
+    public function countryDetails()
+    {
+        return $this->belongsTo(Country::class, 'country_id');
+    }
+
+    public function stateDetails()
+    {
+        return $this->belongsTo(State::class, 'state_id');
+    }
+
+    public function cityDetails()
+    {
+        return $this->belongsTo(City::class, 'city_id');
     }
 
     public function leaveRequests()

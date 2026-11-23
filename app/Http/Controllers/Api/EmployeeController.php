@@ -21,7 +21,7 @@ class EmployeeController extends Controller
     {
         $query = User::query()
             ->where('role', 'employee')
-            ->with('designationDetails:id,name,hierarchy_level');
+            ->with('designationDetails:id,name');
 
         $search = trim((string) $request->input('search', $request->input('query', '')));
         if ($search !== '') {
@@ -100,7 +100,7 @@ class EmployeeController extends Controller
     public function show(string $id): JsonResponse
     {
         $employee = User::where('role', 'employee')
-            ->with('designationDetails:id,name,hierarchy_level')
+            ->with('designationDetails:id,name')
             ->find($id, $this->employeeColumns());
 
         if (! $employee) {
@@ -200,7 +200,7 @@ class EmployeeController extends Controller
     {
         return User::query()
             ->select($this->employeeColumns())
-            ->with('designationDetails:id,name,hierarchy_level')
+            ->with('designationDetails:id,name')
             ->findOrFail($employee->id);
     }
 

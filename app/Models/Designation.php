@@ -12,7 +12,11 @@ class Designation extends Model
 
     protected $fillable = [
         'name',
-        'hierarchy_level',
+        'skills',
+    ];
+
+    protected $casts = [
+        'skills' => 'array',
     ];
 
     public function employees(): HasMany

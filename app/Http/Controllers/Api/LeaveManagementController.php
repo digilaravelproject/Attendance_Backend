@@ -338,7 +338,8 @@ class LeaveManagementController extends Controller
         $items = User::query()->where('id', '!=', $request->user()->id)
             ->where(function ($query) {
                 $query->where('role', 'admin')
-                    ->orWhereHas('designationDetails', fn ($designation) => $designation->where('hierarchy_level', 'manager'))
+                    ->orWhere('designation', 'like', '%manager%')
+                    ->orWhereHas('designationDetails', fn ($designation) => $designation->where('name', 'like', '%manager%'))
                     ->orWhereHas('roles', fn ($role) => $role->where('name', 'like', '%manager%'));
             })
             ->where('status', '!=', 'Inactive')
@@ -791,7 +792,7 @@ class LeaveManagementController extends Controller
     {
         return strtolower((string) $user->status) !== 'inactive' && (
             $user->role === 'admin'
-            || $user->designationDetails?->hierarchy_level === 'manager'
+            || str_contains(strtolower((string) ($user->designationDetails?->name ?? $user->designation)), 'manager')
             || $user->roles()->where('name', 'like', '%manager%')->exists()
         );
     }

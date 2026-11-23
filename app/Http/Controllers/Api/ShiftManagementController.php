@@ -45,6 +45,7 @@ class ShiftManagementController extends Controller
     {
         $this->prepareAliases($request);
         $validator = Validator::make($request->all(), $this->rules());
+        $validator->after(fn ($validator) => $this->validateAlternateOff($request, $validator));
         if ($validator->fails()) {
             return $this->validationError($validator->errors()->toArray());
         }
@@ -92,6 +93,7 @@ class ShiftManagementController extends Controller
 
         $this->prepareAliases($request);
         $validator = Validator::make($request->all(), $this->rules($shift));
+        $validator->after(fn ($validator) => $this->validateAlternateOff($request, $validator, $shift));
         if ($validator->fails()) {
             return $this->validationError($validator->errors()->toArray());
         }
@@ -171,6 +173,11 @@ class ShiftManagementController extends Controller
             'working_days.*.enabled' => ['required_with:working_days', 'boolean'],
             'working_days.*.start_time' => ['nullable', 'string', 'max:50'],
             'working_days.*.end_time' => ['nullable', 'string', 'max:50'],
+            'alternate_off_enabled' => ['sometimes', 'boolean'],
+            'alternate_off_day' => ['sometimes', 'nullable', Rule::in([
+                'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+            ])],
+            'alternate_off_pattern' => ['sometimes', 'nullable', Rule::in(['1st_3rd', '2nd_4th'])],
             'employee_ids' => ['sometimes', 'array'],
             'employee_ids.*' => [
                 'integer', 'distinct',
@@ -221,6 +228,7 @@ class ShiftManagementController extends Controller
             'auto_mark_half_day' => true,
             'overtime_enabled' => false,
             'overtime_approval_required' => true,
+            'alternate_off_enabled' => false,
         ];
         foreach ($booleanDefaults as $field => $default) {
             if ($request->has($field) || $creating) {
@@ -280,6 +288,17 @@ class ShiftManagementController extends Controller
             $shift->working_days = json_encode($this->defaultWorkingDays($shift->start_time, $shift->end_time));
         }
 
+        if ($request->has('alternate_off_day')) {
+            $shift->alternate_off_day = $request->input('alternate_off_day');
+        }
+        if ($request->has('alternate_off_pattern')) {
+            $shift->alternate_off_pattern = $request->input('alternate_off_pattern');
+        }
+        if ($request->has('alternate_off_enabled') && ! $request->boolean('alternate_off_enabled')) {
+            $shift->alternate_off_day = null;
+            $shift->alternate_off_pattern = null;
+        }
+
         $shift->grace_time_late = $this->minutesAsDuration((int) ($shift->grace_period_minutes ?? 15));
         $shift->overtime_after = $this->minutesAsDuration((int) ($shift->overtime_starts_after_minutes ?? 480));
         $shift->total_duration = $this->totalDuration($shift);
@@ -307,6 +326,18 @@ class ShiftManagementController extends Controller
         $data['overtime_enabled'] = (bool) $shift->overtime_enabled;
         $data['overtime_approval_required'] = (bool) $shift->overtime_approval_required;
         $data['working_days'] = $this->jsonArray($shift->working_days);
+        $data['alternate_off_enabled'] = (bool) $shift->alternate_off_enabled;
+        $data['alternate_off'] = [
+            'enabled' => (bool) $shift->alternate_off_enabled,
+            'day' => $shift->alternate_off_day,
+            'pattern' => $shift->alternate_off_pattern,
+            'pattern_label' => match ($shift->alternate_off_pattern) {
+                '1st_3rd' => '1st & 3rd Week Off',
+                '2nd_4th' => '2nd & 4th Week Off',
+                default => null,
+            },
+            'today_is_off' => $shift->isAlternateOffOn(Carbon::today()),
+        ];
         $data['gross_duration'] = $this->minutesAsReadable(
             $this->minutesBetween($shift->start_time, $shift->end_time)
         );
@@ -325,6 +356,26 @@ class ShiftManagementController extends Controller
             return Carbon::parse($value)->format('H:i');
         } catch (\Throwable) {
             throw new \InvalidArgumentException("Invalid time value: {$value}");
+        }
+    }
+
+    private function validateAlternateOff(Request $request, $validator, ?Shift $shift = null): void
+    {
+        $enabled = $request->has('alternate_off_enabled')
+            ? $request->boolean('alternate_off_enabled')
+            : (bool) ($shift?->alternate_off_enabled ?? false);
+
+        if (! $enabled) {
+            return;
+        }
+
+        $day = $request->input('alternate_off_day', $shift?->alternate_off_day);
+        $pattern = $request->input('alternate_off_pattern', $shift?->alternate_off_pattern);
+        if (! $day) {
+            $validator->errors()->add('alternate_off_day', 'The alternate off day is required when alternate off is enabled.');
+        }
+        if (! $pattern) {
+            $validator->errors()->add('alternate_off_pattern', 'The alternate off pattern is required when alternate off is enabled.');
         }
     }
 

@@ -103,7 +103,6 @@ class PermissionController extends Controller
                 'id' => $role->id,
                 'name' => $role->name,
                 'description' => $role->description,
-                'department' => $role->department,
                 'status' => $role->status,
             ] : null,
             'total_permissions' => $allPermissions->count(),

@@ -272,7 +272,7 @@ class PerformanceController extends Controller
             return false;
         }
 
-        return $user->designationDetails?->hierarchy_level === 'manager'
+        return str_contains(strtolower((string) ($user->designationDetails?->name ?? $user->designation)), 'manager')
             || $user->roles()->where('name', 'like', '%manager%')->exists();
     }
 

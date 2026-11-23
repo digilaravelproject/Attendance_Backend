@@ -54,7 +54,6 @@ class DesignationController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255|unique:designations,name',
-            'hierarchy_level' => ['required', Rule::in(['junior', 'senior', 'manager'])],
             'employee_ids' => 'sometimes|array',
             'employee_ids.*' => [
                 'integer',
@@ -69,7 +68,6 @@ class DesignationController extends Controller
         $designation = DB::transaction(function () use ($request) {
             $designation = Designation::create([
                 'name' => trim($request->input('name')),
-                'hierarchy_level' => strtolower($request->input('hierarchy_level')),
             ]);
 
             if ($request->has('employee_ids')) {

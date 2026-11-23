@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             PermissionSeeder::class,
             HolidaySeeder::class,
             PageSeeder::class,
+            LocationSeeder::class,
         ]);
     }
 }

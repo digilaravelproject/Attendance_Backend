@@ -19,7 +19,6 @@ class RoleController extends Controller
         if ($search !== '') {
             $query->where(function ($builder) use ($search) {
                 $builder->where('name', 'like', "%{$search}%")
-                    ->orWhere('department', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%");
             });
         }
@@ -60,7 +59,6 @@ class RoleController extends Controller
 
         $role = Role::create([
             'name' => trim($request->input('name')),
-            'department' => trim($request->input('department')),
             'description' => $request->input('description'),
             'status' => $request->boolean('status', true),
         ]);
@@ -104,7 +102,7 @@ class RoleController extends Controller
             return $this->validationError($validator->errors()->toArray());
         }
 
-        foreach (['name', 'department', 'description'] as $field) {
+        foreach (['name', 'description'] as $field) {
             if ($request->has($field)) {
                 $role->{$field} = is_string($request->input($field))
                     ? trim($request->input($field))
@@ -177,7 +175,6 @@ class RoleController extends Controller
 
         return [
             'name' => [$presence, 'string', 'max:255', 'unique:roles,name,' . ($role?->id ?? 'NULL')],
-            'department' => [$presence, 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'status' => ['sometimes', 'boolean'],
             'permission_ids' => ['sometimes', 'array'],

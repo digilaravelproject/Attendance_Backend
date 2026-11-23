@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\LeadIntegrationStatusController;
 use App\Http\Controllers\Api\LeadSourceController;
 use App\Http\Controllers\Api\LeadStatusController;
 use App\Http\Controllers\Api\LeaveManagementController;
+use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\ManagerController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PerformanceController;
@@ -237,6 +238,10 @@ Route::prefix('admin')->group(function () {
         Route::delete('/departments/{id}', [DepartmentController::class, 'destroy']);
 
         // Employees (stored in users with role=employee)
+        Route::get('/countries', [LocationController::class, 'countries']);
+        Route::get('/states', [LocationController::class, 'states']);
+        Route::get('/cities', [LocationController::class, 'cities']);
+
         Route::get('/employees/search', [EmployeeManagementController::class, 'search']);
         Route::get('/employees/leaves', [LeaveManagementController::class, 'allEmployeeLeaves']);
         Route::get('/employees/leave-reports', [LeaveManagementController::class, 'allEmployeeReports']);

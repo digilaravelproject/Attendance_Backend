@@ -58,8 +58,7 @@ class DesignationManagementController extends Controller
         $designation = DB::transaction(function () use ($request) {
             $designation = new Designation;
             $designation->name = trim($request->input('name'));
-            $designation->hierarchy_level = strtolower($request->input('hierarchy_level'));
-            $designation->skills = json_encode(array_values($request->input('skills', [])));
+            $designation->skills = array_values($request->input('skills', []));
             $designation->save();
 
             if ($request->has('employee_ids')) {
@@ -119,11 +118,8 @@ class DesignationManagementController extends Controller
             if ($request->has('name')) {
                 $designation->name = trim($request->input('name'));
             }
-            if ($request->has('hierarchy_level')) {
-                $designation->hierarchy_level = strtolower($request->input('hierarchy_level'));
-            }
             if ($request->has('skills')) {
-                $designation->skills = json_encode(array_values($request->input('skills')));
+                $designation->skills = array_values($request->input('skills'));
             }
             $designation->save();
 
@@ -219,7 +215,6 @@ class DesignationManagementController extends Controller
 
         return [
             'name' => [$presence, 'string', 'max:255', Rule::unique('designations', 'name')->ignore($designation?->id)],
-            'hierarchy_level' => [$presence, Rule::in(['junior', 'senior', 'manager'])],
             'skills' => ['sometimes', 'array'],
             'skills.*' => ['required', 'string', 'max:100', 'distinct'],
             'employee_ids' => ['sometimes', 'array'],

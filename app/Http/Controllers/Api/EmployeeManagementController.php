@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Mail\WelcomeEmployeeMail;
 use App\Models\Department;
 use App\Models\Designation;
+use App\Models\City;
+use App\Models\Country;
 use App\Models\Shift;
+use App\Models\State;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -103,12 +106,14 @@ class EmployeeManagementController extends Controller
     {
         $this->prepareAliases($request);
         $validator = Validator::make($request->all(), $this->rules($request));
+        $validator->after(fn ($validator) => $this->validateLocationSelection($request, $validator));
         if ($validator->fails()) {
             return $this->validationError($validator->errors()->toArray());
         }
 
         $data = $validator->validated();
         $this->normalizeSalesTarget($data);
+        $this->applyLocation($data);
         $designation = Designation::findOrFail($data['designation_id']);
         if (! empty($data['department_id'])) {
             $data['department'] = Department::findOrFail($data['department_id'])->name;
@@ -215,12 +220,14 @@ class EmployeeManagementController extends Controller
 
         $this->prepareAliases($request);
         $validator = Validator::make($request->all(), $this->rules($request, $employee));
+        $validator->after(fn ($validator) => $this->validateLocationSelection($request, $validator));
         if ($validator->fails()) {
             return $this->validationError($validator->errors()->toArray());
         }
 
         $data = $validator->validated();
         $this->normalizeSalesTarget($data);
+        $this->applyLocation($data);
         if (isset($data['email'])) {
             $data['email'] = strtolower(trim($data['email']));
         }
@@ -297,8 +304,12 @@ class EmployeeManagementController extends Controller
             'postal_code' => ['sometimes', 'nullable', 'string', 'max:20'],
             'state' => ['sometimes', 'nullable', 'string', 'max:100'],
             'country' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'country_id' => ['sometimes', 'nullable', 'integer', 'exists:country,id'],
+            'state_id' => ['sometimes', 'nullable', 'integer', 'exists:state,id'],
+            'city_id' => ['sometimes', 'nullable', 'integer', 'exists:city,id'],
             'work_mode' => ['sometimes', Rule::in(['Office', 'Remote', 'Hybrid'])],
             'employee_type' => ['sometimes', Rule::in(['Full-time', 'Part-time', 'Contract', 'Freelancer', 'Intern'])],
+            'label' => ['sometimes', 'nullable', 'string', 'max:100'],
             'department' => ['sometimes', 'nullable', 'string', 'max:255'],
             'department_id' => ['sometimes', 'nullable', 'integer', 'exists:departments,id'],
             'designation_id' => [$presence, 'integer', 'exists:designations,id'],
@@ -392,6 +403,7 @@ class EmployeeManagementController extends Controller
     private function data(User $employee): array
     {
         $employee->loadMissing('roles.permissions');
+        $employee->loadMissing(['countryDetails:id,name,code', 'stateDetails:id,country_id,name,lgd_code', 'cityDetails:id,state_id,name,lgd_code']);
         $data = $employee->toArray();
         $roles = $employee->roles->values();
         $permissions = $roles->flatMap->permissions->unique('id')->values();
@@ -399,7 +411,6 @@ class EmployeeManagementController extends Controller
         $data['roles'] = $roles->map(fn ($role) => [
             'id' => $role->id,
             'name' => $role->name,
-            'department' => $role->department,
             'description' => $role->description,
             'status' => (bool) $role->status,
             'permission_ids' => $role->permissions->pluck('id')->values()->all(),
@@ -419,11 +430,18 @@ class EmployeeManagementController extends Controller
         $data['designation_details'] = $designation ? [
             'id' => $designation->id,
             'name' => $designation->name,
-            'hierarchy_level' => $designation->hierarchy_level,
             'skills' => is_array($designation->skills)
                 ? $designation->skills
                 : (json_decode((string) $designation->skills, true) ?: []),
         ] : null;
+        $data['country'] = $employee->countryDetails?->name ?? $employee->country;
+        $data['state'] = $employee->stateDetails?->name ?? $employee->state;
+        $data['city'] = $employee->cityDetails?->name ?? $employee->city;
+        $data['location'] = [
+            'country' => $employee->countryDetails,
+            'state' => $employee->stateDetails,
+            'city' => $employee->cityDetails,
+        ];
         $shift = $employee->assigned_shift_id ? Shift::find($employee->assigned_shift_id) : null;
         $data['assigned_shift'] = $shift ? [
             'id' => $shift->id,
@@ -444,8 +462,8 @@ class EmployeeManagementController extends Controller
             'id', 'designation_id', 'assigned_shift_id', 'reporting_manager_id', 'employee_id',
             'name', 'email', 'role', 'gender', 'date_of_birth', 'marital_status', 'blood_group',
             'mobile_number', 'alternate_mobile_number', 'phone', 'emergency_contact', 'address',
-            'street_address', 'city', 'postal_code', 'state', 'country', 'department', 'department_id', 'work_mode',
-            'employee_type', 'team', 'designation', 'monthly_salary', 'salary_type',
+            'street_address', 'city', 'postal_code', 'state', 'country', 'country_id', 'state_id', 'city_id',
+            'department', 'department_id', 'work_mode', 'employee_type', 'label', 'team', 'designation', 'monthly_salary', 'salary_type',
             'sales_target_enabled', 'sales_target', 'sales_target_metric_type',
             'sales_target_period', 'incentive_commission_percent', 'date_of_joining', 'employment_status',
             'probation_period', 'notice_period', 'skills', 'account_holder_name', 'bank_name',
@@ -456,6 +474,76 @@ class EmployeeManagementController extends Controller
     private function reload(User $employee): User
     {
         return User::query()->select($this->columns())->findOrFail($employee->id);
+    }
+
+    private function validateLocationSelection(Request $request, $validator): void
+    {
+        $countryId = $request->input('country_id');
+        $stateId = $request->input('state_id');
+        $cityId = $request->input('city_id');
+
+        $state = $stateId ? State::find($stateId) : null;
+        $city = $cityId ? City::with('state')->find($cityId) : null;
+
+        if ($countryId && $state && (int) $state->country_id !== (int) $countryId) {
+            $validator->errors()->add('state_id', 'The selected state does not belong to the selected country.');
+        }
+        if ($stateId && $city && (int) $city->state_id !== (int) $stateId) {
+            $validator->errors()->add('city_id', 'The selected city does not belong to the selected state.');
+        }
+        if ($countryId && $city?->state && (int) $city->state->country_id !== (int) $countryId) {
+            $validator->errors()->add('city_id', 'The selected city does not belong to the selected country.');
+        }
+    }
+
+    private function applyLocation(array &$data): void
+    {
+        if (! array_intersect(['country_id', 'state_id', 'city_id'], array_keys($data))) {
+            return;
+        }
+
+        if (! empty($data['city_id'])) {
+            $city = City::with('state.country')->findOrFail($data['city_id']);
+            $data['city_id'] = $city->id;
+            $data['city'] = $city->name;
+            $data['state_id'] = $city->state->id;
+            $data['state'] = $city->state->name;
+            $data['country_id'] = $city->state->country->id;
+            $data['country'] = $city->state->country->name;
+            return;
+        }
+
+        if (array_key_exists('city_id', $data)) {
+            $data['city'] = null;
+        }
+
+        if (! empty($data['state_id'])) {
+            $state = State::with('country')->findOrFail($data['state_id']);
+            $data['state_id'] = $state->id;
+            $data['state'] = $state->name;
+            $data['country_id'] = $state->country->id;
+            $data['country'] = $state->country->name;
+            if (! array_key_exists('city_id', $data)) {
+                $data['city_id'] = null;
+                $data['city'] = null;
+            }
+            return;
+        }
+
+        if (array_key_exists('state_id', $data)) {
+            $data['state'] = null;
+        }
+
+        if (! empty($data['country_id'])) {
+            $country = Country::findOrFail($data['country_id']);
+            $data['country'] = $country->name;
+            $data['state_id'] = null;
+            $data['state'] = null;
+            $data['city_id'] = null;
+            $data['city'] = null;
+        } elseif (array_key_exists('country_id', $data)) {
+            $data['country'] = null;
+        }
     }
 
     private function generatedPassword(string $name): string

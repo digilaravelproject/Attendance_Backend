@@ -15,8 +15,8 @@ class ManagerController extends Controller
         $validated = $request->validate(['q' => ['sometimes', 'nullable', 'string', 'max:255']]);
         $query = User::query()
             ->where(fn (Builder $query) => $query
-                ->whereHas('designationDetails', fn (Builder $designation) => $designation->where('hierarchy_level', 'manager'))
-                ->orWhereHas('roles', fn (Builder $role) => $role->where('name', 'like', '%manager%'))
+                ->whereHas('roles', fn (Builder $role) => $role->where('name', 'like', '%manager%'))
+                ->orWhereHas('designationDetails', fn (Builder $designation) => $designation->where('name', 'like', '%manager%'))
                 ->orWhere('designation', 'like', '%manager%'))
             ->where(fn (Builder $query) => $query->whereNull('status')->orWhereRaw('LOWER(status) = ?', ['active']));
         if (! empty($validated['q'])) {
@@ -25,7 +25,7 @@ class ManagerController extends Controller
                 ->orWhere('employee_id', 'like', $term)
                 ->orWhere('email', 'like', $term));
         }
-        $managers = $query->with('designationDetails:id,name,hierarchy_level')
+        $managers = $query->with('designationDetails:id,name')
             ->withCount('managedProjects')->orderBy('name')
             ->get(['id', 'employee_id', 'name', 'email', 'mobile_number', 'designation', 'designation_id', 'avatar', 'status']);
 

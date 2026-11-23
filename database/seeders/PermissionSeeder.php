@@ -91,7 +91,6 @@ class PermissionSeeder extends Seeder
             $adminRole = Role::updateOrCreate(
                 ['name' => 'Admin'],
                 [
-                    'department' => 'Management',
                     'description' => 'Full system access',
                     'status' => true,
                 ]
