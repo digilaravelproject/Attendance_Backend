@@ -66,7 +66,9 @@ The result excludes configured holidays, every Sunday, and only the second and f
 ### Get all active managers
 
 ```bash
-curl --location '{{base_url_live}}/api/admin/managers' \
+curl --get '{{base_url_live}}/api/admin/managers' \
+--data-urlencode 'page=1' \
+--data-urlencode 'per_page=20' \
 --header 'Accept: application/json' \
 --header 'Authorization: Bearer {{token}}'
 ```
@@ -74,10 +76,15 @@ curl --location '{{base_url_live}}/api/admin/managers' \
 Optional search:
 
 ```bash
-curl --location '{{base_url_live}}/api/admin/managers?q=Vikash' \
+curl --get '{{base_url_live}}/api/admin/managers' \
+--data-urlencode 'search=Vikash' \
+--data-urlencode 'page=1' \
+--data-urlencode 'per_page=20' \
 --header 'Accept: application/json' \
 --header 'Authorization: Bearer {{token}}'
 ```
+
+The response includes the complete filtered database count in `total` and pagination details in `pagination`.
 
 ### Get project by ID
 

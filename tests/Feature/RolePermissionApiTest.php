@@ -31,13 +31,15 @@ class RolePermissionApiTest extends TestCase
         $this->actingAs($this->admin)->getJson('/api/admin/permissions/total')
             ->assertOk()
             ->assertJsonPath('total_permissions', 83)
-            ->assertJsonPath('total_categories', 13);
+            ->assertJsonPath('total_categories', 15);
 
         $this->actingAs($this->admin)->getJson('/api/admin/permissions')
             ->assertOk()
             ->assertJsonPath('total_permissions', 83)
             ->assertJsonPath('modules.0.module', 'Profile & Documents')
-            ->assertJsonPath('modules.0.total_permissions', 10);
+            ->assertJsonPath('modules.0.total_permissions', 4)
+            ->assertJsonPath('modules.0.permissions.0.slug', 'view_profile_details')
+            ->assertJsonPath('modules.14.module_slug', 'roles_permissions_rbac');
     }
 
     public function test_role_crud_uses_department_status_and_granular_permissions(): void
