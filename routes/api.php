@@ -260,6 +260,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/salaries', [SalaryController::class, 'store']);
 
         // Permission APIs (Requirement 2 & Screenshot 1)
+        Route::post('/permissions/import', [PermissionController::class, 'import']);
         Route::get('/permissions/total', [PermissionController::class, 'total']);
         Route::get('/permissions/{role_id}', [PermissionController::class, 'index'])->whereNumber('role_id');
         Route::get('/roles/{id}/permissions', [PermissionController::class, 'index']);

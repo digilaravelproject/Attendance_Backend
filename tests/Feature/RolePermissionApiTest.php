@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Permission;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class RolePermissionApiTest extends TestCase
@@ -40,6 +43,75 @@ class RolePermissionApiTest extends TestCase
             ->assertJsonPath('modules.0.total_permissions', 4)
             ->assertJsonPath('modules.0.permissions.0.slug', 'view_profile_details')
             ->assertJsonPath('modules.14.module_slug', 'roles_permissions_rbac');
+    }
+
+    public function test_admin_can_import_the_permission_master_json_format_from_id_one(): void
+    {
+        $role = Role::create(['name' => 'Manager', 'status' => true]);
+        $role->permissions()->attach(Permission::firstOrFail());
+
+        $file = UploadedFile::fake()->createWithContent('app_permissions_master.json', json_encode([
+            [
+                'module' => 'Profile & Documents',
+                'module_slug' => 'profile_documents',
+                'description' => 'Module description',
+                'permissions' => [
+                    [
+                        'id' => 45,
+                        'name' => 'View Own Profile',
+                        'slug' => 'view_profile_details',
+                        'description' => 'View profile details',
+                    ],
+                    [
+                        'id' => 99,
+                        'name' => 'Edit Own Profile',
+                        'slug' => 'edit_profile_info',
+                        'description' => 'Edit profile details',
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $this->actingAs($this->admin)->post('/api/admin/permissions/import', [
+            'file' => $file,
+        ])->assertCreated()
+            ->assertJsonPath('imported_permissions', 2)
+            ->assertJsonPath('first_permission_id', 1)
+            ->assertJsonPath('last_permission_id', 2);
+
+        $this->assertSame([1, 2], Permission::orderBy('id')->pluck('id')->all());
+        $this->assertSame(
+            ['view_profile_details', 'edit_profile_info'],
+            Permission::orderBy('id')->pluck('action')->all()
+        );
+        $this->assertSame(0, DB::table('permission_role')->count());
+
+        $this->getJson('/api/admin/permissions')
+            ->assertOk()
+            ->assertJsonPath('total_permissions', 2)
+            ->assertJsonPath('modules.0.permissions.0.slug', 'view_profile_details');
+    }
+
+    public function test_invalid_permission_json_does_not_remove_existing_records(): void
+    {
+        $existingCount = Permission::count();
+        $file = UploadedFile::fake()->createWithContent('app_permissions_master.json', '{invalid json');
+
+        $this->actingAs($this->admin)->post('/api/admin/permissions/import', [
+            'file' => $file,
+        ])->assertUnprocessable()
+            ->assertJsonPath('status', false);
+
+        $this->assertSame($existingCount, Permission::count());
+    }
+
+    public function test_permission_import_requires_an_admin_token(): void
+    {
+        $file = UploadedFile::fake()->createWithContent('app_permissions_master.json', '[]');
+
+        $this->withHeader('Accept', 'application/json')
+            ->post('/api/admin/permissions/import', ['file' => $file])
+            ->assertUnauthorized();
     }
 
     public function test_role_crud_uses_department_status_and_granular_permissions(): void
