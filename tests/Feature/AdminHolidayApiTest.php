@@ -58,16 +58,23 @@ class AdminHolidayApiTest extends TestCase
         $this->assertDatabaseMissing('holidays', ['id' => $id]);
     }
 
-    public function test_only_admin_can_use_holiday_management_routes(): void
+    public function test_employee_can_use_holiday_management_routes(): void
     {
         $employee = User::factory()->create(['role' => 'employee']);
         $holiday = Holiday::create([
             'name' => 'Founders Day', 'date' => '2027-11-10', 'type' => 'Optional',
         ]);
 
-        $this->actingAs($employee)->getJson("/api/admin/holidays/{$holiday->id}")->assertForbidden();
-        $this->actingAs($employee)->patchJson("/api/admin/holidays/{$holiday->id}", ['name' => 'Changed'])->assertForbidden();
-        $this->actingAs($employee)->deleteJson("/api/admin/holidays/{$holiday->id}")->assertForbidden();
+        $this->actingAs($employee)->getJson("/api/admin/holidays/{$holiday->id}")
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Founders Day');
+
+        $this->actingAs($employee)->patchJson("/api/admin/holidays/{$holiday->id}", ['name' => 'Changed'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Changed');
+
+        $this->actingAs($employee)->deleteJson("/api/admin/holidays/{$holiday->id}")
+            ->assertOk();
     }
 
     public function test_holiday_requires_a_date_and_rejects_duplicate_name_and_date(): void

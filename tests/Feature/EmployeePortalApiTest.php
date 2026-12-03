@@ -241,6 +241,14 @@ class EmployeePortalApiTest extends TestCase
             ->assertJsonStructure(['data' => ['todays_summary', 'current_shift', 'recent_activities']]);
     }
 
+    public function test_admin_can_use_employee_attendance_routes(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'Active']);
+
+        $this->actingAs($admin)->getJson('/api/admin/attendance/history')
+            ->assertOk();
+    }
+
     public function test_employee_can_use_shared_profile_password_and_document_endpoints(): void
     {
         Storage::fake('public');

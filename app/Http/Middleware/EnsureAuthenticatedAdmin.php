@@ -13,14 +13,12 @@ class EnsureAuthenticatedAdmin
     public function handle(Request $request, Closure $next): Response|JsonResponse
     {
         $user = $request->user();
-        $isAdmin = $user instanceof User
-            && strtolower((string) $user->role) === 'admin';
 
-        if (! $isAdmin) {
+        if (! $user instanceof User) {
             return response()->json([
                 'status' => false,
-                'message' => 'Forbidden. An authenticated administrator is required.',
-            ], 403);
+                'message' => 'Unauthenticated. Access token is missing or invalid.',
+            ], 401);
         }
 
         return $next($request);

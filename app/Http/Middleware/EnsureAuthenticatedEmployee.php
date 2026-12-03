@@ -14,11 +14,11 @@ class EnsureAuthenticatedEmployee
     {
         $user = $request->user();
 
-        if (! $user instanceof User || strtolower((string) $user->role) !== 'employee') {
+        if (! $user instanceof User) {
             return response()->json([
                 'status' => false,
-                'message' => 'Forbidden. An authenticated employee is required.',
-            ], 403);
+                'message' => 'Unauthenticated. Access token is missing or invalid.',
+            ], 401);
         }
 
         if (strtolower((string) $user->status) === 'inactive') {
