@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\DesignationManagementController;
 use App\Http\Controllers\Api\EmployeeAttendanceController;
 use App\Http\Controllers\Api\EmployeeLeadController;
 use App\Http\Controllers\Api\EmployeeManagementController;
+use App\Http\Controllers\Api\EmployeeProjectController;
 use App\Http\Controllers\Api\FacebookAuthController;
 use App\Http\Controllers\Api\JustdialLeadController;
 use App\Http\Controllers\Api\LeadController;
@@ -190,6 +191,18 @@ Route::prefix('admin')->group(function () {
         Route::post('/projects/{id}', [ProjectController::class, 'update'])->whereNumber('id');
         Route::delete('/projects/{id}/employees/{employeeId}', [ProjectController::class, 'removeEmployee'])->whereNumber(['id', 'employeeId']);
         Route::delete('/projects/{id}', [ProjectController::class, 'destroy'])->whereNumber('id');
+
+        // Employee-facing project/task APIs. Access is scoped by the logged-in token's assignments,
+        // without enforcing a specific user role.
+        Route::get('/employee/projects', [EmployeeProjectController::class, 'index']);
+        Route::get('/employee/projects/{id}/timeline', [EmployeeProjectController::class, 'timeline'])->whereNumber('id');
+        Route::get('/employee/projects/{id}/handovers', [EmployeeProjectController::class, 'handovers'])->whereNumber('id');
+        Route::get('/employee/projects/{id}/tasks', [EmployeeProjectController::class, 'tasks'])->whereNumber('id');
+        Route::get('/employee/projects/{id}/tasks/{taskId}', [EmployeeProjectController::class, 'task'])->whereNumber(['id', 'taskId']);
+        Route::post('/employee/projects/{id}/tasks/{taskId}/start', [EmployeeProjectController::class, 'startTask'])->whereNumber(['id', 'taskId']);
+        Route::post('/employee/projects/{id}/tasks/{taskId}/complete', [EmployeeProjectController::class, 'completeTask'])->whereNumber(['id', 'taskId']);
+        Route::post('/employee/projects/{id}/tasks/{taskId}/handover', [EmployeeProjectController::class, 'handoverTask'])->whereNumber(['id', 'taskId']);
+        Route::get('/employee/projects/{id}', [EmployeeProjectController::class, 'show'])->whereNumber('id');
 
     });
 

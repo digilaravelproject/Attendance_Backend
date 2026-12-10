@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class TaskHandover extends Model
 {
@@ -15,7 +16,19 @@ class TaskHandover extends Model
         'to_user_id',
         'handed_over_by',
         'reason',
+        'progress_percentage',
+        'notes',
+        'attachment_path',
+        'attachment_name',
+        'status',
     ];
+
+    protected $appends = ['attachment_url'];
+
+    protected function casts(): array
+    {
+        return ['progress_percentage' => 'integer'];
+    }
 
     public function task()
     {
@@ -35,5 +48,14 @@ class TaskHandover extends Model
     public function handedOverBy()
     {
         return $this->belongsTo(User::class, 'handed_over_by');
+    }
+
+    public function getAttachmentUrlAttribute(): ?string
+    {
+        if (! $this->attachment_path) {
+            return null;
+        }
+
+        return url(Storage::disk('public')->url($this->attachment_path));
     }
 }

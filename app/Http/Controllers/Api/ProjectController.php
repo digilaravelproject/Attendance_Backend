@@ -163,16 +163,29 @@ class ProjectController extends Controller
 
     public function destroy(Request $request, string $id): JsonResponse
     {
-        $project = Project::with('files')->find($id);
+        $project = Project::with(['files', 'tasks.attachments', 'tasks.comments', 'tasks.handovers'])->find($id);
         if (! $project) {
             return $this->notFound();
         }
-        foreach ($project->files as $file) {
-            Storage::disk('public')->delete($file->path);
-        }
-        $project->delete();
+        $paths = $project->files->pluck('path')
+            ->concat($project->tasks->flatMap->attachments->pluck('file_path'))
+            ->concat($project->tasks->flatMap->comments->pluck('attachment_path'))
+            ->concat($project->tasks->flatMap->handovers->pluck('attachment_path'))
+            ->filter(fn ($path) => $path && ! filter_var($path, FILTER_VALIDATE_URL))
+            ->unique()->values()->all();
+        $taskIds = $project->tasks->pluck('id');
 
-        return response()->json(['status' => true, 'message' => 'Project deleted successfully.']);
+        DB::transaction(fn () => $project->delete());
+        Storage::disk('public')->delete($paths);
+        Storage::disk('public')->deleteDirectory('project-files/'.$project->id);
+        foreach ($taskIds as $taskId) {
+            Storage::disk('public')->deleteDirectory('task-handovers/'.$taskId);
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Project and all related data deleted successfully.',
+        ]);
     }
 
     public function storeModule(Request $request, string $id): JsonResponse
