@@ -10,7 +10,7 @@ class Project extends Model
     use HasFactory;
 
     protected $fillable = [
-        'lead_id', 'client_id', 'name', 'description', 'deliverables',
+        'lead_id', 'client_id', 'project_code', 'name', 'description', 'deliverables',
         'special_instructions', 'category', 'priority', 'start_date', 'end_date',
         'working_days', 'agreed_value', 'status', 'progress', 'created_by',
         'project_manager_id',
@@ -65,5 +65,10 @@ class Project extends Model
     public function tasks()
     {
         return $this->hasMany(Task::class)->latest();
+    }
+
+    public function modules()
+    {
+        return $this->hasMany(ProjectModule::class)->latest();
     }
 }

@@ -64,7 +64,7 @@ class ProjectApiTest extends TestCase
         $this->assertDatabaseMissing('projects', ['id' => $id]);
     }
 
-    public function test_manager_can_manage_and_employee_only_reads_assigned_projects(): void
+    public function test_authenticated_users_can_use_admin_project_apis_and_assigned_views_remain_scoped(): void
     {
         $managerDesignation = Designation::create(['name' => 'Project Manager', 'hierarchy_level' => 'manager']);
         $manager = User::factory()->create([
@@ -84,7 +84,7 @@ class ProjectApiTest extends TestCase
             'employee_ids' => [$manager->id, $employee->id],
         ])->assertCreated()->json('data');
 
-        $this->actingAs($employee)->getJson('/api/admin/projects')->assertForbidden();
+        $this->actingAs($employee)->getJson('/api/admin/projects')->assertOk()->assertJsonPath('total', 1);
         $this->actingAs($employee)->getJson('/api/admin/projects/assigned')->assertOk()
             ->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $project['id']);
         $this->actingAs($employee)->getJson("/api/admin/projects/assigned/{$project['id']}")->assertOk()
@@ -92,5 +92,66 @@ class ProjectApiTest extends TestCase
         $this->actingAs($otherEmployee)->getJson('/api/admin/projects/assigned')->assertOk()
             ->assertJsonPath('total', 0);
         $this->actingAs($otherEmployee)->getJson("/api/admin/projects/assigned/{$project['id']}")->assertNotFound();
+    }
+
+    public function test_project_dashboard_workflow_supports_modules_tasks_reports_files_and_timeline(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create(['role' => 'employee', 'status' => 'Active']);
+        $assignee = User::factory()->create(['role' => 'employee', 'status' => 'Active']);
+        $projectId = $this->actingAs($user)->postJson('/api/admin/projects', [
+            'name' => 'E-Commerce Mobile App',
+            'description' => 'Build the customer application.',
+            'category' => 'Mobile App',
+            'start_date' => '2026-12-10',
+            'end_date' => '2027-01-09',
+            'status' => 'In Progress',
+            'progress' => 20,
+            'employee_ids' => [$assignee->id],
+        ])->assertCreated()->json('data.id');
+
+        $moduleId = $this->actingAs($user)->postJson("/api/admin/projects/{$projectId}/modules", [
+            'title' => 'User Authentication',
+            'status' => 'In Progress',
+            'description' => 'Login, registration, and authorization.',
+        ])->assertCreated()->assertJsonPath('data.creator.id', $user->id)->json('data.id');
+
+        $this->actingAs($user)->postJson("/api/admin/projects/{$projectId}/tasks", [
+            'task_title' => 'Payment Gateway Webhook Integration',
+            'module_id' => $moduleId,
+            'employee_id' => $assignee->id,
+            'allocated_time' => 8,
+            'priority' => 'Medium',
+            'start_date' => '2026-12-11',
+            'due_date' => '2026-12-20',
+            'description' => 'Implement and verify payment webhooks.',
+        ])->assertCreated()
+            ->assertJsonPath('data.project_id', $projectId)
+            ->assertJsonPath('data.project_module_id', $moduleId)
+            ->assertJsonPath('data.created_by', $user->id);
+
+        $fileId = $this->actingAs($user)->post("/api/admin/projects/{$projectId}/files", [
+            'file_name' => 'Project SRS Specification',
+            'file' => UploadedFile::fake()->create('srs.pdf', 100, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+
+        $this->actingAs($user)->getJson("/api/admin/projects/{$projectId}")->assertOk()
+            ->assertJsonCount(1, 'data.modules')
+            ->assertJsonPath('data.tasks.summary.total', 1)
+            ->assertJsonCount(1, 'data.files');
+        $this->actingAs($user)->getJson("/api/admin/projects/{$projectId}/files/{$fileId}")->assertOk()
+            ->assertJsonPath('data.name', 'Project SRS Specification');
+        $this->actingAs($user)->getJson("/api/admin/projects/{$projectId}/report")->assertOk()
+            ->assertJsonPath('data.time_summary.estimated_hours', 8)
+            ->assertJsonPath('data.module_progress.counts.In Progress', 1)
+            ->assertJsonStructure(['data' => ['pdf_download_url']]);
+        $this->actingAs($user)->get("/api/admin/projects/{$projectId}/report/pdf")->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        $this->actingAs($user)->getJson("/api/admin/projects/{$projectId}/timeline")->assertOk()
+            ->assertJsonCount(1, 'data.milestones');
+        $this->actingAs($user)->getJson("/api/admin/projects/{$projectId}/handovers")->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->actingAs($user)->deleteJson("/api/admin/projects/{$projectId}/files/{$fileId}")->assertOk();
+        $this->assertDatabaseMissing('project_files', ['id' => $fileId]);
     }
 }

@@ -176,6 +176,15 @@ Route::prefix('admin')->group(function () {
         Route::get('/projects/search', [ProjectController::class, 'search']);
         Route::get('/projects', [ProjectController::class, 'index']);
         Route::post('/projects', [ProjectController::class, 'store']);
+        Route::post('/projects/{id}/tasks', [ProjectController::class, 'storeTask'])->whereNumber('id');
+        Route::post('/projects/{id}/modules', [ProjectController::class, 'storeModule'])->whereNumber('id');
+        Route::get('/projects/{id}/report', [ProjectController::class, 'report'])->whereNumber('id');
+        Route::get('/projects/{id}/report/pdf', [ProjectController::class, 'downloadReport'])->whereNumber('id')->name('admin.projects.report.pdf');
+        Route::post('/projects/{id}/files', [ProjectController::class, 'uploadFile'])->whereNumber('id');
+        Route::get('/projects/{id}/files/{fileId}', [ProjectController::class, 'showFile'])->whereNumber(['id', 'fileId']);
+        Route::delete('/projects/{id}/files/{fileId}', [ProjectController::class, 'deleteFile'])->whereNumber(['id', 'fileId']);
+        Route::get('/projects/{id}/handovers', [ProjectController::class, 'handoverHistory'])->whereNumber('id');
+        Route::get('/projects/{id}/timeline', [ProjectController::class, 'timeline'])->whereNumber('id');
         Route::get('/projects/{id}', [ProjectController::class, 'show'])->whereNumber('id');
         Route::match(['put', 'patch'], '/projects/{id}', [ProjectController::class, 'update'])->whereNumber('id');
         Route::post('/projects/{id}', [ProjectController::class, 'update'])->whereNumber('id');

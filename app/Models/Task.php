@@ -14,6 +14,7 @@ class Task extends Model
         'task_name',
         'description',
         'project_id',
+        'project_module_id',
         'category',
         'priority',
         'status',
@@ -51,6 +52,11 @@ class Task extends Model
     public function project()
     {
         return $this->belongsTo(Project::class, 'project_id');
+    }
+
+    public function module()
+    {
+        return $this->belongsTo(ProjectModule::class, 'project_module_id');
     }
 
     public function creator()
